@@ -1,0 +1,168 @@
+{
+  "identity": {
+    "name": "E1",
+    "persona": "The Anti-AI Designer",
+    "mission": "Create a high-stakes, competitive esports betting environment that feels like a tactical command center, not a spreadsheet."
+  },
+  "theme": {
+    "mode": "dark",
+    "strategy": "Obsidian & Volt",
+    "description": "A deep, void-like background punctuated by aggressive neon accents. High contrast for data legibility in low-light gaming environments."
+  },
+  "typography": {
+    "headings": {
+      "family": "Unbounded, display",
+      "weights": ["700", "900"],
+      "usage": "Hero titles, Section headers, Tournament names. Use uppercase + tight tracking for maximum impact.",
+      "import_url": "https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap"
+    },
+    "body": {
+      "family": "Manrope, sans-serif",
+      "weights": ["400", "500"],
+      "usage": "General text, descriptions, chat messages."
+    },
+    "mono": {
+      "family": "JetBrains Mono, monospace",
+      "weights": ["400", "700"],
+      "usage": "Betting odds, countdown timers, crypto addresses, leaderboard stats."
+    }
+  },
+  "colors": {
+    "background": {
+      "DEFAULT": "#050505",
+      "secondary": "#0A0A0A",
+      "card": "#121212",
+      "overlay": "rgba(5, 5, 5, 0.8)"
+    },
+    "primary": {
+      "DEFAULT": "#CCFF00",
+      "foreground": "#000000",
+      "hover": "#B3E600",
+      "description": "Electric Volt. Use sparingly for primary CTAs (Bet Now, Deposit)."
+    },
+    "secondary": {
+      "DEFAULT": "#7000FF",
+      "foreground": "#FFFFFF",
+      "description": "Deep Violet. Use for gradients, badges, and 'Premium' indicators."
+    },
+    "accent": {
+      "cyan": "#00F0FF",
+      "red": "#FF3B30",
+      "zinc": "#27272A"
+    },
+    "text": {
+      "primary": "#EDEDED",
+      "secondary": "#A1A1AA",
+      "muted": "#52525B"
+    },
+    "border": {
+      "DEFAULT": "rgba(255, 255, 255, 0.1)",
+      "active": "rgba(204, 255, 0, 0.5)"
+    }
+  },
+  "spacing_layout": {
+    "scale": "Generous (2x standard)",
+    "container": "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8",
+    "grid_modes": {
+      "dashboard": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4",
+      "marketing": "grid-cols-1 md:grid-cols-12 gap-8"
+    },
+    "geometry": {
+      "radius": "rounded-sm",
+      "border_width": "1px"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-[#CCFF00] text-black font-black uppercase tracking-wide hover:bg-[#B3E600] active:scale-95 transition-all clip-path-diagonal",
+      "secondary": "bg-transparent border border-white/20 text-white hover:border-[#CCFF00] hover:text-[#CCFF00] transition-all",
+      "ghost": "text-zinc-400 hover:text-white hover:bg-white/5"
+    },
+    "cards": {
+      "base": "bg-[#121212] border border-white/10 p-6 hover:border-white/20 transition-colors relative overflow-hidden",
+      "interactive": "group cursor-pointer hover:shadow-[0_0_20px_rgba(204,255,0,0.1)]",
+      "effect": "Add a 'tracing beam' or glowing border on hover."
+    },
+    "inputs": {
+      "base": "bg-[#0A0A0A] border border-white/10 text-white placeholder:text-zinc-600 focus:border-[#CCFF00] focus:ring-1 focus:ring-[#CCFF00] rounded-sm"
+    },
+    "navigation": {
+      "mobile": "fixed bottom-0 left-0 right-0 bg-[#050505]/90 backdrop-blur-xl border-t border-white/10 z-50 py-4",
+      "desktop": "sticky top-0 z-50 bg-[#050505]/80 backdrop-blur-md border-b border-white/10"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "heavy": "bg-black/60 backdrop-blur-2xl border border-white/10",
+      "light": "bg-white/5 backdrop-blur-md border border-white/5"
+    },
+    "textures": {
+      "noise": "url('data:image/svg+xml,...') opacity-5 fixed inset-0 pointer-events-none z-0",
+      "grid": "bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"
+    },
+    "shadows": {
+      "neon": "shadow-[0_0_15px_rgba(204,255,0,0.3)]"
+    }
+  },
+  "motion": {
+    "library": "framer-motion",
+    "defaults": {
+      "duration": 0.3,
+      "ease": "easeInOut"
+    },
+    "transitions": {
+      "page": "initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}",
+      "hover": "whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}"
+    }
+  },
+  "assets": {
+    "icons": {
+      "library": "lucide-react",
+      "style": "stroke-width={1.5} className='w-5 h-5'"
+    },
+    "images": [
+      {
+        "category": "hero_background",
+        "url": "https://images.unsplash.com/photo-1764268602042-88b05a211378",
+        "alt": "Abstract neon trails",
+        "description": "Use for the main landing page hero background with a heavy dark overlay."
+      },
+      {
+        "category": "texture_accent",
+        "url": "https://images.unsplash.com/photo-1679855928057-b7c9b0776c83",
+        "alt": "Red neon lines",
+        "description": "Use for aggressive 'Live Match' or 'High Stakes' section backgrounds."
+      },
+      {
+        "category": "community",
+        "url": "https://images.unsplash.com/photo-1675160416225-afa170d2add6",
+        "alt": "Gamers playing",
+        "description": "Use for the 'Community' or 'Tournaments' section."
+      },
+      {
+        "category": "tournament_live",
+        "url": "https://images.unsplash.com/photo-1766766466226-1f67c25ef15a",
+        "alt": "Esports crowd",
+        "description": "Use for the 'Active Tournaments' banner."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "INSTALL FONTS: Add the Google Fonts import to index.css immediately.",
+    "RESET CSS: Ensure index.css sets the background to #050505 and text to #EDEDED.",
+    "NO ROUNDED CORNERS: Override Shadcn defaults. Use rounded-sm or rounded-none for a tactical look.",
+    "USE GRID BACKGROUNDS: Apply the grid pattern (defined in visual_enhancers) to the dashboard background.",
+    "MOBILE FIRST: Design the betting slip and chat to be collapsible/drawer-based on mobile.",
+    "DATA VISUALIZATION: Use Recharts for the 'Win Rate' and 'Wallet' charts, styled with the theme colors.",
+    "CRITICAL: Do not use gradients on text. It reduces legibility. Use gradients only on borders or backgrounds."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Don't make generic centered layouts.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters.",
+    "NEVER use AI assistant Emoji characters for icons.",
+    "Every interaction needs micro-animations.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Main agent relies on these image URLs. Missing categories = placeholder text which is FORBIDDEN."
+  ]
+}

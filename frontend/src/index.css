@@ -1,0 +1,228 @@
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    --bg-primary: #050505;
+    --bg-secondary: #0A0A0A;
+    --bg-card: #121212;
+    --accent-volt: #CCFF00;
+    --accent-volt-hover: #B3E600;
+    --accent-violet: #7000FF;
+    --accent-cyan: #00F0FF;
+    --accent-red: #FF3B30;
+    --text-primary: #EDEDED;
+    --text-secondary: #A1A1AA;
+    --text-muted: #52525B;
+    --border-default: rgba(255, 255, 255, 0.1);
+    --border-active: rgba(204, 255, 0, 0.5);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 700;
+}
+
+code, .mono {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+@layer base {
+    :root {
+        --background: 0 0% 2%;
+        --foreground: 0 0% 93%;
+        --card: 0 0% 7%;
+        --card-foreground: 0 0% 93%;
+        --popover: 0 0% 5%;
+        --popover-foreground: 0 0% 93%;
+        --primary: 75 100% 50%;
+        --primary-foreground: 0 0% 0%;
+        --secondary: 270 100% 50%;
+        --secondary-foreground: 0 0% 100%;
+        --muted: 0 0% 15%;
+        --muted-foreground: 0 0% 64%;
+        --accent: 0 0% 15%;
+        --accent-foreground: 0 0% 93%;
+        --destructive: 0 84% 60%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 0 0% 15%;
+        --input: 0 0% 15%;
+        --ring: 75 100% 50%;
+        --radius: 0.125rem;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--text-secondary);
+}
+
+/* Grid background pattern */
+.grid-pattern {
+    background-image: 
+        linear-gradient(to right, rgba(128, 128, 128, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(128, 128, 128, 0.07) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+/* Glow effects */
+.glow-volt {
+    box-shadow: 0 0 15px rgba(204, 255, 0, 0.3);
+}
+
+.glow-volt-hover:hover {
+    box-shadow: 0 0 20px rgba(204, 255, 0, 0.4);
+}
+
+/* Glass effect */
+.glass {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.glass-light {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Animations */
+@keyframes pulse-volt {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(204, 255, 0, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 20px 10px rgba(204, 255, 0, 0);
+    }
+}
+
+.animate-pulse-volt {
+    animation: pulse-volt 2s infinite;
+}
+
+@keyframes slide-up {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-slide-up {
+    animation: slide-up 0.4s ease-out forwards;
+}
+
+/* Button styles */
+.btn-primary {
+    @apply bg-[#CCFF00] text-black font-bold uppercase tracking-wide px-6 py-3 rounded-sm;
+    @apply hover:bg-[#B3E600] active:scale-95 transition-all duration-200;
+}
+
+.btn-secondary {
+    @apply bg-transparent border border-white/20 text-white px-6 py-3 rounded-sm;
+    @apply hover:border-[#CCFF00] hover:text-[#CCFF00] transition-all duration-200;
+}
+
+.btn-ghost {
+    @apply text-zinc-400 hover:text-white hover:bg-white/5 px-4 py-2 rounded-sm transition-all;
+}
+
+/* Card styles */
+.card-base {
+    @apply bg-[#121212] border border-white/10 p-6 rounded-sm;
+    @apply hover:border-white/20 transition-colors relative overflow-hidden;
+}
+
+.card-interactive {
+    @apply cursor-pointer hover:shadow-[0_0_20px_rgba(204,255,0,0.1)];
+}
+
+/* Input styles */
+.input-base {
+    @apply bg-[#0A0A0A] border border-white/10 text-white placeholder:text-zinc-600;
+    @apply focus:border-[#CCFF00] focus:ring-1 focus:ring-[#CCFF00] rounded-sm;
+    @apply px-4 py-3 w-full outline-none transition-all;
+}
+
+/* Status badges */
+.badge-open {
+    @apply bg-[#CCFF00]/20 text-[#CCFF00] px-3 py-1 rounded-sm text-xs font-bold uppercase;
+}
+
+.badge-live {
+    @apply bg-[#FF3B30]/20 text-[#FF3B30] px-3 py-1 rounded-sm text-xs font-bold uppercase;
+}
+
+.badge-completed {
+    @apply bg-[#00F0FF]/20 text-[#00F0FF] px-3 py-1 rounded-sm text-xs font-bold uppercase;
+}
+
+/* Tracing beam effect on hover */
+.trace-border {
+    position: relative;
+}
+
+.trace-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, transparent 40%, var(--accent-volt) 50%, transparent 60%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.trace-border:hover::before {
+    opacity: 1;
+}
