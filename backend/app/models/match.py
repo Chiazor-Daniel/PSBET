@@ -30,6 +30,8 @@ class MatchResponse(BaseModel):
     created_at: str
     description: Optional[str] = None
     stream_url: Optional[str] = None
+    creator_ended_match: bool = False
+    opponent_ended_match: bool = False
 
 
 class ProofSubmission(BaseModel):

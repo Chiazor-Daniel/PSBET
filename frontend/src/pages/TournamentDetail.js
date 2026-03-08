@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getTournament, joinTournament } from '../services/api';
 import { toast } from 'sonner';
 import axios from 'axios';
-import { 
+import {
   ArrowLeft,
   Trophy,
   Users,
@@ -75,7 +75,7 @@ const TournamentDetail = () => {
     try {
       const data = await getTournament(id);
       setTournament(data);
-      
+
       // Fetch bracket if tournament has started
       if (data.status === 'in_progress' || data.status === 'completed') {
         await fetchBracket();
@@ -168,7 +168,7 @@ const TournamentDetail = () => {
 
   const handleReportResult = async () => {
     if (!selectedMatch || !selectedWinner) return;
-    
+
     setActionLoading(true);
     try {
       const token = localStorage.getItem('token');
@@ -177,7 +177,7 @@ const TournamentDetail = () => {
         {},
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      
+
       if (response.data.status === 'evidence_collection') {
         toast.success("Results conflict! Entering AI Mode.");
         setShowReportDialog(false);
@@ -186,7 +186,7 @@ const TournamentDetail = () => {
         toast.success(response.data.message);
         setShowReportDialog(false);
       }
-      
+
       setSelectedMatch(null);
       setSelectedWinner('');
       await fetchTournament();
@@ -217,11 +217,11 @@ const TournamentDetail = () => {
       await axios.post(
         `${API}/api/tournaments/${id}/matches/${selectedMatch.id}/evidence`,
         formData,
-        { 
-          headers: { 
+        {
+          headers: {
             Authorization: `Bearer ${token}`,
             'Content-Type': 'multipart/form-data'
-          } 
+          }
         }
       );
 
@@ -268,38 +268,34 @@ const TournamentDetail = () => {
             <AlertTriangle className="w-3 h-3" />
           </div>
         )}
-        
+
         {/* Player 1 */}
-        <div className={`flex items-center justify-between p-2 rounded-sm mb-1 ${
-          match.winner_id === match.player1_id ? 'bg-[#CCFF00]/20' : 'bg-white/5'
-        }`}>
-          <span className={`text-[11px] truncate uppercase font-bold ${
-            match.winner_id === match.player1_id ? 'text-[#CCFF00]' : 'text-zinc-400'
+        <div className={`flex items-center justify-between p-2 rounded-sm mb-1 ${match.winner_id === match.player1_id ? 'bg-[#CCFF00]/20' : 'bg-white/5'
           }`}>
+          <span className={`text-[11px] truncate uppercase font-bold ${match.winner_id === match.player1_id ? 'text-[#CCFF00]' : 'text-zinc-400'
+            }`}>
             {match.player1_username || 'TBD'}
           </span>
           {match.winner_id === match.player1_id && (
             <Trophy className="w-3 h-3 text-[#CCFF00] flex-shrink-0" />
           )}
         </div>
-        
+
         {/* VS Divider */}
         <div className="text-center text-[10px] font-black text-zinc-700 py-1 italic tracking-tighter">VS</div>
-        
+
         {/* Player 2 */}
-        <div className={`flex items-center justify-between p-2 rounded-sm ${
-          match.winner_id === match.player2_id ? 'bg-[#CCFF00]/20' : 'bg-white/5'
-        }`}>
-          <span className={`text-[11px] truncate uppercase font-bold ${
-            match.winner_id === match.player2_id ? 'text-[#CCFF00]' : 'text-zinc-400'
+        <div className={`flex items-center justify-between p-2 rounded-sm ${match.winner_id === match.player2_id ? 'bg-[#CCFF00]/20' : 'bg-white/5'
           }`}>
+          <span className={`text-[11px] truncate uppercase font-bold ${match.winner_id === match.player2_id ? 'text-[#CCFF00]' : 'text-zinc-400'
+            }`}>
             {match.player2_username || 'TBD'}
           </span>
           {match.winner_id === match.player2_id && (
             <Trophy className="w-3 h-3 text-[#CCFF00] flex-shrink-0" />
           )}
         </div>
-        
+
         {/* Status/Action */}
         <div className="mt-3">
           {match.status === 'completed' ? (
@@ -321,9 +317,8 @@ const TournamentDetail = () => {
                   size="sm"
                   onClick={() => handleEndMatch(match)}
                   disabled={hasUserEnded}
-                  className={`w-full text-[10px] font-black uppercase italic h-7 rounded-none ${
-                    hasUserEnded ? 'bg-zinc-800 text-zinc-500' : 'bg-red-600 text-white hover:bg-red-700'
-                  }`}
+                  className={`w-full text-[10px] font-black uppercase italic h-7 rounded-none ${hasUserEnded ? 'bg-zinc-800 text-zinc-500' : 'bg-red-600 text-white hover:bg-red-700'
+                    }`}
                 >
                   {hasUserEnded ? 'WAITING...' : 'END MATCH'}
                 </Button>
@@ -384,7 +379,7 @@ const TournamentDetail = () => {
             <p className="text-zinc-500 text-sm max-w-2xl">{tournament.description}</p>
           </div>
         </div>
-        
+
         <div className="bg-[#121212] border border-white/10 p-4 rounded-sm min-w-[200px] text-right">
           <p className="text-xs text-zinc-500 uppercase font-bold mb-1">Total Prize Pool</p>
           <p className="text-4xl font-black italic text-[#CCFF00]">${tournament.prize_pool}</p>
@@ -420,9 +415,9 @@ const TournamentDetail = () => {
                         </span>
                       </div>
                       {matches.map((match) => (
-                        <BracketMatch 
-                          key={match.id} 
-                          match={match} 
+                        <BracketMatch
+                          key={match.id}
+                          match={match}
                           onReportResult={openReportDialog}
                         />
                       ))}
@@ -583,30 +578,28 @@ const TournamentDetail = () => {
             <h2 className="text-2xl font-black italic uppercase text-black tracking-tighter">WHO WON THE ROUND?</h2>
             <p className="text-black/70 text-[10px] font-black uppercase">Winners advance. Losers are eliminated.</p>
           </div>
-          
+
           <div className="p-8 space-y-4">
-            <Button 
+            <Button
               onClick={() => setSelectedWinner(user.id)}
-              className={`w-full h-16 text-lg font-black uppercase italic border-2 transition-all rounded-none ${
-                selectedWinner === user.id ? 'bg-[#CCFF00] text-black border-[#CCFF00]' : 'bg-transparent text-white border-white/20 hover:border-[#CCFF00]'
-              }`}
+              className={`w-full h-16 text-lg font-black uppercase italic border-2 transition-all rounded-none ${selectedWinner === user.id ? 'bg-[#CCFF00] text-black border-[#CCFF00]' : 'bg-transparent text-white border-white/20 hover:border-[#CCFF00]'
+                }`}
             >
               I WON THIS ROUND
             </Button>
-            
+
             <div className="text-center text-zinc-600 font-bold uppercase text-[10px]">OR</div>
-            
-            <Button 
+
+            <Button
               onClick={() => setSelectedWinner(selectedMatch?.player1_id === user.id ? selectedMatch?.player2_id : selectedMatch?.player1_id)}
-              className={`w-full h-16 text-lg font-black uppercase italic border-2 transition-all rounded-none ${
-                selectedWinner && selectedWinner !== user.id ? 'bg-red-600 text-white border-red-600' : 'bg-transparent text-white border-white/20 hover:border-red-600'
-              }`}
+              className={`w-full h-16 text-lg font-black uppercase italic border-2 transition-all rounded-none ${selectedWinner && selectedWinner !== user.id ? 'bg-red-600 text-white border-red-600' : 'bg-transparent text-white border-white/20 hover:border-red-600'
+                }`}
             >
               OPPONENT WON
             </Button>
 
             <div className="pt-4">
-              <Button 
+              <Button
                 onClick={handleReportResult}
                 disabled={!selectedWinner || actionLoading}
                 className="w-full bg-white text-black h-12 font-black uppercase tracking-widest hover:bg-[#CCFF00] transition-colors"
@@ -630,17 +623,17 @@ const TournamentDetail = () => {
             </h2>
             <p className="text-white/70 text-xs font-bold uppercase">Bracket dispute detected. AI requires proof to advance the winner.</p>
           </div>
-          
+
           <div className="p-6 space-y-6">
-            <div 
+            <div
               onClick={() => fileInputRef.current?.click()}
               className="aspect-video border-2 border-dashed border-white/10 rounded-none flex flex-col items-center justify-center cursor-pointer hover:border-red-500/50 hover:bg-white/5 transition-all overflow-hidden relative group"
             >
               {evidenceFile ? (
                 <>
-                  <img 
-                    src={URL.createObjectURL(evidenceFile)} 
-                    alt="Evidence" 
+                  <img
+                    src={URL.createObjectURL(evidenceFile)}
+                    alt="Evidence"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -655,12 +648,12 @@ const TournamentDetail = () => {
                 </>
               )}
             </div>
-            
-            <input 
-              type="file" 
+
+            <input
+              type="file"
               ref={fileInputRef}
               onChange={(e) => setEvidenceFile(e.target.files[0])}
-              className="hidden" 
+              className="hidden"
               accept="image/*"
             />
 
@@ -674,14 +667,14 @@ const TournamentDetail = () => {
               />
             </div>
 
-            <Button 
+            <Button
               onClick={handleEvidenceSubmit}
               disabled={!evidenceFile || uploadingEvidence}
               className="w-full bg-red-600 text-white h-14 font-black uppercase tracking-widest hover:bg-red-700 shadow-[0_0_20px_rgba(220,38,38,0.3)]"
             >
               {uploadingEvidence ? <Loader2 className="w-6 h-6 animate-spin" /> : 'SUBMIT PROOF TO AI'}
             </Button>
-            
+
             <div className="bg-red-600/10 border border-red-600/30 p-3">
               <p className="text-[9px] text-red-400 font-bold uppercase leading-tight">
                 <AlertTriangle className="w-3 h-3 inline mr-1" />

@@ -10,7 +10,7 @@ export const useMatchWebSocket = (matchId, onMessage) => {
 
   const connect = useCallback(() => {
     if (!matchId) return;
-    
+
     const token = localStorage.getItem('token');
     if (!token) return;
 
@@ -37,7 +37,7 @@ export const useMatchWebSocket = (matchId, onMessage) => {
       ws.current.onclose = (event) => {
         console.log('WebSocket closed:', event.code, event.reason);
         setIsConnected(false);
-        
+
         // Attempt to reconnect
         if (reconnectAttempts.current < maxReconnectAttempts) {
           reconnectAttempts.current += 1;
@@ -68,7 +68,7 @@ export const useMatchWebSocket = (matchId, onMessage) => {
 
   useEffect(() => {
     connect();
-    
+
     // Keep-alive ping every 30 seconds
     const pingInterval = setInterval(() => {
       if (ws.current && ws.current.readyState === WebSocket.OPEN) {
@@ -91,7 +91,7 @@ export const useUserWebSocket = (userId, onNotification) => {
 
   const connect = useCallback(() => {
     if (!userId) return;
-    
+
     const token = localStorage.getItem('token');
     if (!token) return;
 
@@ -137,7 +137,7 @@ export const useUserWebSocket = (userId, onNotification) => {
 
   useEffect(() => {
     connect();
-    
+
     // Keep-alive ping
     const pingInterval = setInterval(() => {
       if (ws.current && ws.current.readyState === WebSocket.OPEN) {

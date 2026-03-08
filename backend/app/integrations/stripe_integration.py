@@ -5,6 +5,7 @@ Handles checkout sessions and webhook verification
 import stripe
 import hmac
 import hashlib
+import uuid
 from typing import Dict, List, Optional
 from pydantic import BaseModel
 import logging

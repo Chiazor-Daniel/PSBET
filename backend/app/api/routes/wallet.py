@@ -2,6 +2,8 @@
 Wallet and Payment Routes
 Extracted from server.py
 """
+import uuid
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Request, Header
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -11,7 +13,8 @@ from app.models.payment import (
     DepositRequest,
     CustomDepositRequest,
     CryptoDepositRequest,
-    CryptoDepositResponse
+    CryptoDepositResponse,
+    CryptoWithdrawRequest
 )
 from app.api.dependencies import get_current_user
 from app.core.constants import DEPOSIT_PACKAGES
@@ -32,29 +35,21 @@ async def mock_deposit(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    """Add mock funds to wallet for testing"""
-    amount = data.get("amount", 100.0)
+    """Add mock funds - SIMPLE: just increment balance"""
+    amount = float(data.get("amount", 100))
+    user_id = current_user["id"]
+    
+    # Just increment - that's it
     await db.users.update_one(
-        {"id": current_user["id"]},
+        {"id": user_id},
         {"$inc": {"wallet_balance": amount}}
     )
     
-    # Record transaction
-    import uuid
-    from datetime import datetime, timezone
-    await db.transactions.insert_one({
-        "id": str(uuid.uuid4()),
-        "user_id": current_user["id"],
-        "type": "deposit",
-        "amount": amount,
-        "bonus": 0,
-        "total": amount,
-        "method": "mock",
-        "status": "completed",
-        "created_at": datetime.now(timezone.utc).isoformat()
-    })
+    # Get new balance
+    user = await db.users.find_one({"id": user_id}, {"wallet_balance": 1})
+    new_balance = user.get("wallet_balance", 0) if user else 0
     
-    return {"status": "success", "amount": amount}
+    return {"status": "success", "amount_added": amount, "new_balance": new_balance}
 
 
 @router.post("/api/wallet/deposit")
@@ -139,9 +134,53 @@ async def get_wallet_balance(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    """Get user wallet balance"""
-    wallet_service = WalletService(db)
-    return await wallet_service.get_wallet_balance(current_user["id"])
+    """Get balance - SIMPLE: just fetch and return"""
+    user = await db.users.find_one({"id": current_user["id"]}, {"wallet_balance": 1})
+    balance = user.get("wallet_balance", 0) if user else 0
+    return {"balance": balance}
+
+
+@router.post("/api/test/create-user-with-balance")
+async def test_create_user_with_balance(
+    data: dict,
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """DEBUG ONLY: Create a test user with balance. Not for production!"""
+    import uuid
+    username = data.get("username", f"testuser_{uuid.uuid4().hex[:6]}")
+    email = data.get("email", f"{username}@test.com")
+    balance = data.get("balance", 100.0)
+    
+    user_id = str(uuid.uuid4())
+    user_doc = {
+        "id": user_id,
+        "username": username,
+        "email": email,
+        "hashed_password": "hashed_test",
+        "wallet_balance": balance,
+        "total_wins": 0,
+        "total_losses": 0,
+        "total_earnings": 0.0,
+        "created_at": "2026-03-04T00:00:00",
+    }
+    
+    # Insert or replace
+    from datetime import datetime, timezone
+    user_doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    await db.users.insert_one(user_doc)
+    
+    # Generate token
+    from app.core.security import SecurityManager
+    token = SecurityManager.create_token(user_id)
+    
+    return {
+        "user_id": user_id,
+        "username": username,
+        "email": email,
+        "balance": balance,
+        "token": token,
+        "message": "Use this token in Authorization header as: Bearer {token}"
+    }
 
 
 @router.get("/api/wallet/transactions")
@@ -160,3 +199,103 @@ async def get_transactions(
 
     # Transform transactions to ensure proper serialization
     return transform_documents(transactions)
+
+
+# ============ CRYPTO WALLET ENDPOINTS ============
+
+@router.get("/api/crypto/currencies")
+async def get_supported_cryptocurrencies(
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """Get supported cryptocurrencies - SIMPLE: just return list"""
+    return {
+        "currencies": [
+            {
+                "id": "usdt_trc20",
+                "name": "USDT (TRC20)",
+                "symbol": "USDT",
+                "network": "TRC20",
+                "min_deposit": 5.0
+            },
+            {
+                "id": "usdc_bep20",
+                "name": "USDC (BEP20)",
+                "symbol": "USDC",
+                "network": "BEP20",
+                "min_deposit": 5.0
+            }
+        ],
+        "is_mock_mode": True
+    }
+
+
+@router.get("/api/crypto/deposits")
+async def get_crypto_deposits(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """Get crypto deposits - SIMPLE: just list"""
+    deposits = await db.crypto_deposits.find(
+        {"user_id": current_user["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return deposits
+
+
+@router.post("/api/crypto/withdraw")
+async def create_crypto_withdrawal(
+    withdraw_request: CryptoWithdrawRequest,
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """Withdraw - SIMPLE: just decrement balance"""
+    user_id = current_user["id"]
+    amount = withdraw_request.amount
+    currency = withdraw_request.currency
+    address = withdraw_request.wallet_address
+    
+    # Check balance
+    user = await db.users.find_one({"id": user_id}, {"wallet_balance": 1})
+    balance = user.get("wallet_balance", 0) if user else 0
+    
+    if balance < amount:
+        return {"status": "error", "message": f"Insufficient balance. Have: {balance}, Need: {amount}"}
+    
+    # Decrement balance
+    await db.users.update_one(
+        {"id": user_id},
+        {"$inc": {"wallet_balance": -amount}}
+    )
+    
+    # Create withdrawal record
+    withdrawal_id = str(uuid.uuid4())
+    await db.crypto_withdrawals.insert_one({
+        "id": withdrawal_id,
+        "user_id": user_id,
+        "amount": amount,
+        "currency": currency,
+        "wallet_address": address,
+        "status": "pending",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    })
+    
+    return {
+        "status": "success",
+        "withdrawal_id": withdrawal_id,
+        "amount": amount,
+        "currency": currency,
+        "address": address
+    }
+
+
+@router.get("/api/crypto/withdrawals")
+async def get_crypto_withdrawals(
+    current_user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """Get withdrawals - SIMPLE: just list"""
+    withdrawals = await db.crypto_withdrawals.find(
+        {"user_id": current_user["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    return withdrawals

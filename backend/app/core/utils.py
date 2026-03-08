@@ -10,6 +10,7 @@ from bson import ObjectId
 def transform_id(doc: Dict[str, Any]) -> Dict[str, Any]:
     """
     Transform MongoDB _id to id field
+    ONLY if id field doesn't already exist
     
     Args:
         doc: MongoDB document
@@ -18,7 +19,9 @@ def transform_id(doc: Dict[str, Any]) -> Dict[str, Any]:
         Transformed document with id field
     """
     if doc and "_id" in doc:
-        doc["id"] = str(doc["_id"])
+        # Only convert _id to id if id doesn't already exist
+        if "id" not in doc:
+            doc["id"] = str(doc["_id"])
         del doc["_id"]
     return doc
 

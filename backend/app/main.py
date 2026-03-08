@@ -69,6 +69,16 @@ async def lifespan(app: FastAPI):
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     logger.info(f"📁 Upload directory: {settings.upload_dir}")
 
+    # Create Database Indexes
+    logger.info("📇 Creating database indexes...")
+    await db_manager.db.users.create_index("id", unique=True)
+    await db_manager.db.users.create_index("email", unique=True)
+    await db_manager.db.matches.create_index("id", unique=True)
+    await db_manager.db.matches.create_index("status")
+    await db_manager.db.tournaments.create_index("id", unique=True)
+    await db_manager.db.chat_messages.create_index([("match_id", 1), ("timestamp", 1)])
+    logger.info("✅ Indexes created")
+
     yield
 
     # Shutdown

@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  getMatch, 
-  joinMatch, 
+import {
+  getMatch,
+  joinMatch,
   cancelMatch,
   getChatMessages,
   sendChatMessage,
@@ -15,7 +15,7 @@ import {
 import { toast } from 'sonner';
 import axios from 'axios';
 import { useMatchWebSocket } from '../hooks/useWebSocket';
-import { 
+import {
   ArrowLeft,
   Gamepad2,
   User,
@@ -80,14 +80,13 @@ const MatchDetail = () => {
   const [linkUrl, setLinkUrl] = useState('');
   const fileInputRef = useRef(null);
   const evidenceFileRef = useRef(null);
-  
+
   // New state for AI dispute resolution
   const [resultStatus, setResultStatus] = useState(null);
   const [dispute, setDispute] = useState(null);
   const [responseTimeRemaining, setResponseTimeRemaining] = useState(null);
   const [evidenceTimeRemaining, setEvidenceTimeRemaining] = useState(null);
   const [spectatorFrame, setSpectatorFrame] = useState(null);
-  const [hasEndedMatch, setHasEndedMatch] = useState(false);
   const [selectedWinner, setSelectedWinner] = useState('');
   const [evidenceDescription, setEvidenceDescription] = useState('');
   const [evidenceFile, setEvidenceFile] = useState(null);
@@ -98,6 +97,8 @@ const MatchDetail = () => {
 
   // WebSocket message handler
   const handleWebSocketMessage = useCallback((data) => {
+    console.log('WS Message:', data);
+
     if (data.type === 'new_message') {
       setMessages(prev => {
         if (prev.some(m => m.id === data.data.id)) {
@@ -105,16 +106,29 @@ const MatchDetail = () => {
         }
         return [...prev, data.data];
       });
-    } else if (data.type === 'match_update') {
+    } else if (data.type === 'match_update' || data.type === 'result_submitted' || data.type === 'match_auto_completed' || data.type === 'match_ended_signal') {
       fetchMatchData();
+      if (data.type === 'result_submitted') {
+        toast.info("Opponent submitted a result");
+      }
+      if (data.type === 'match_ended_signal' && data.data.user_id !== user?.id) {
+        toast.info("Opponent signaled match end. Please click END MATCH as well.");
+      }
     } else if (data.type === 'show_result_popup') {
       setShowWinnerSelection(true);
+    } else if (data.type === 'enter_ai_mode') {
+      setDisputeId(data.data.dispute_id);
+      setShowEvidenceDialog(true);
+      fetchMatchData();
+    } else if (data.type === 'match_cancelled') {
+      toast.error(data.data.message || "Match has been cancelled");
+      setTimeout(() => navigate('/matches'), 3000);
     }
-  }, []);
+  }, [user?.id, navigate]);
 
   // Connect to WebSocket
   const { isConnected } = useMatchWebSocket(
-    match?.status === 'in_progress' ? id : null,
+    id,
     handleWebSocketMessage
   );
 
@@ -129,7 +143,7 @@ const MatchDetail = () => {
   }, [id, isConnected]);
 
   const chatContainerRef = useRef(null);
-  
+
   useEffect(() => {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
@@ -141,7 +155,7 @@ const MatchDetail = () => {
       setResponseTimeRemaining(null);
       return;
     }
-    
+
     setResponseTimeRemaining(resultStatus.time_remaining_seconds);
     const timer = setInterval(() => {
       setResponseTimeRemaining(prev => {
@@ -161,7 +175,7 @@ const MatchDetail = () => {
       setEvidenceTimeRemaining(null);
       return;
     }
-    
+
     const deadline = new Date(dispute.evidence_deadline);
     const updateTimer = () => {
       const now = new Date();
@@ -169,7 +183,7 @@ const MatchDetail = () => {
       setEvidenceTimeRemaining(remaining);
       if (remaining <= 0) fetchMatchData();
     };
-    
+
     updateTimer();
     const timer = setInterval(updateTimer, 1000);
     return () => clearInterval(timer);
@@ -197,7 +211,7 @@ const MatchDetail = () => {
           console.error('Failed to fetch spectator frame:', err);
         }
       };
-      
+
       fetchFrame();
       interval = setInterval(fetchFrame, 10000);
     }
@@ -211,7 +225,7 @@ const MatchDetail = () => {
       await axios.post(`${API}/matches/${id}/end`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      setHasEndedMatch(true);
+      fetchMatchData();
       toast.info("Waiting for opponent to also click end...");
     } catch (err) {
       toast.error(err.response?.data?.detail || "Failed to end match");
@@ -224,15 +238,15 @@ const MatchDetail = () => {
       const res = await axios.post(`${API}/matches/${id}/submit-result?reported_winner=${selectedWinner}`, {}, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       toast.success(res.data.message);
       setShowWinnerSelection(false);
-      
+
       if (res.data.status === 'evidence_collection') {
         setDisputeId(res.data.dispute_id);
         setShowEvidenceDialog(true);
       }
-      
+
       fetchMatchData();
     } catch (err) {
       toast.error(err.response?.data?.detail || "Failed to submit result");
@@ -254,7 +268,7 @@ const MatchDetail = () => {
       }
 
       await axios.post(`${API}/matches/${id}/disputes/${disputeId}/evidence`, formData, {
-        headers: { 
+        headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'multipart/form-data'
         }
@@ -277,19 +291,19 @@ const MatchDetail = () => {
       if (matchData.status !== 'open') {
         await fetchMessages();
       }
-      
+
       if (matchData.status === 'in_progress') {
         try {
           const status = await getMatchResultStatus(id);
           setResultStatus(status);
-        } catch (e) {}
+        } catch (e) { }
       }
-      
+
       if (matchData.status === 'disputed') {
         try {
           const disputeData = await getDisputeForMatch(id);
           setDispute(disputeData);
-        } catch (e) {}
+        } catch (e) { }
       }
     } catch (error) {
       toast.error('Match not found');
@@ -311,7 +325,7 @@ const MatchDetail = () => {
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!newMessage.trim() || actionLoading) return;
-    
+
     try {
       await sendChatMessage(id, newMessage);
       setNewMessage('');
@@ -373,6 +387,10 @@ const MatchDetail = () => {
   const isOpponent = match.opponent_id === user?.id;
   const isParticipant = isCreator || isOpponent;
   const statusBadge = getStatusBadge(match.status);
+
+  const hasEndedMatch = isCreator ? match.creator_ended_match : match.opponent_ended_match;
+  const opponentEndedMatch = isCreator ? match.opponent_ended_match : match.creator_ended_match;
+
   const userHasSubmitted = isCreator ? match.creator_reported_winner : match.opponent_reported_winner;
   const opponentHasSubmitted = isCreator ? match.opponent_reported_winner : match.creator_reported_winner;
 
@@ -460,15 +478,15 @@ const MatchDetail = () => {
                       <Clock className="w-4 h-4 text-[#CCFF00] animate-pulse" />
                       <span className="text-sm font-bold uppercase tracking-wider">Match Live</span>
                     </div>
-                    <Button 
+                    <Button
                       onClick={handleEndMatch}
                       disabled={hasEndedMatch}
                       className={`h-10 px-6 font-black uppercase italic ${hasEndedMatch ? 'bg-zinc-800 text-zinc-500' : 'bg-red-600 hover:bg-red-700 text-white shadow-[0_0_15px_rgba(220,38,38,0.4)]'} border-none rounded-none transition-all`}
                     >
-                      {hasEndedMatch ? 'Waiting for Opponent...' : 'END MATCH'}
+                      {hasEndedMatch ? 'Waiting for Opponent...' : (opponentEndedMatch ? 'OPPONENT READY - END NOW' : 'END MATCH')}
                     </Button>
                   </div>
-                  
+
                   {match.stream_url && (
                     <div className="flex flex-col gap-2 bg-[#CCFF00]/10 p-3 rounded-lg border border-[#CCFF00]/20">
                       <div className="flex items-center justify-between gap-2">

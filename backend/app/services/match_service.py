@@ -82,6 +82,10 @@ class MatchService:
         )
         
         await self.db.matches.insert_one(match_doc)
+        
+        # Broadcast to lobby
+        await manager.broadcast_to_lobby("lobby_update", {"match_id": match_id, "action": "created"})
+        
         logger.info(f"Match created: {match_id} by {username}")
 
         # Transform and return
@@ -89,10 +93,15 @@ class MatchService:
         return MatchResponse(**match_doc)
     
     async def get_matches(self, status: Optional[str] = None, game_id: Optional[str] = None) -> List[MatchResponse]:
-        """Get all matches with optional filters - extracted from server.py lines 1569-1577"""
-        query = {}
+        """Get all active matches with optional filters - extracted from server.py lines 1569-1577"""
+        query = {
+            "status": {"$in": ["open", "in_progress"]}  # Exclude cancelled/abandoned by default
+        }
+        
+        # Override if specific status requested
         if status:
             query["status"] = status
+        
         if game_id:
             query["game_id"] = game_id
         
@@ -129,7 +138,7 @@ class MatchService:
         if match["creator_id"] != user_id:
             raise HTTPException(status_code=403, detail="Not the creator")
         
-        # Refund bet amount
+        # Refund bet amount to creator
         await self.db.users.update_one(
             {"id": user_id},
             {"$inc": {"wallet_balance": match["bet_amount"]}}
@@ -140,16 +149,103 @@ class MatchService:
             {"$set": {"status": "cancelled"}}
         )
         
-        logger.info(f"Match cancelled: {match_id}")
-        return {"message": "Match cancelled, funds returned"}
+        # Notify match room (anyone currently looking at it)
+        await manager.notify_match(match_id, "match_cancelled", {
+            "match_id": match_id,
+            "message": "Match has been cancelled by the creator"
+        })
+        
+        # Broadcast to lobby
+        await manager.broadcast_to_lobby("lobby_update", {"match_id": match_id, "action": "cancelled"})
+
+        logger.info(f"Match cancelled: {match_id} - Refunded ${match['bet_amount']} to user {user_id}")
+        return {
+            "status": "success",
+            "message": "Match cancelled",
+            "refunded_amount": match["bet_amount"]
+        }
+
+    async def auto_cancel_expired_matches(self) -> int:
+        """Auto-cancel matches that have been open for 24+ hours and refund stakes"""
+        from datetime import timedelta
+        
+        cutoff_time = datetime.now(timezone.utc) - timedelta(hours=24)
+        
+        # Find old open matches without opponent
+        expired = await self.db.matches.find({
+            "status": "open",
+            "opponent_id": None,
+            "created_at": {"$lt": cutoff_time.isoformat()}
+        }).to_list(1000)
+        
+        refunded_count = 0
+        for match in expired:
+            # Refund creator
+            await self.db.users.update_one(
+                {"id": match["creator_id"]},
+                {"$inc": {"wallet_balance": match["bet_amount"]}}
+            )
+            
+            # Cancel match
+            await self.db.matches.update_one(
+                {"id": match["id"]},
+                {"$set": {"status": "cancelled"}}
+            )
+            
+            logger.info(f"Auto-cancelled match {match['id']} - Refunded ${match['bet_amount']}")
+            refunded_count += 1
+        
+        # Also refund abandoned in_progress matches (no results submitted for 7 days)
+        abandoned_cutoff = datetime.now(timezone.utc) - timedelta(days=7)
+        abandoned = await self.db.matches.find({
+            "status": "in_progress",
+            "creator_reported_winner": None,
+            "opponent_reported_winner": None,
+            "created_at": {"$lt": abandoned_cutoff.isoformat()}
+        }).to_list(1000)
+        
+        for match in abandoned:
+            # Refund both players equally
+            total = match["bet_amount"] * 2
+            refund_each = total / 2
+            
+            await self.db.users.update_one(
+                {"id": match["creator_id"]},
+                {"$inc": {"wallet_balance": refund_each}}
+            )
+            
+            await self.db.users.update_one(
+                {"id": match["opponent_id"]},
+                {"$inc": {"wallet_balance": refund_each}}
+            )
+            
+            # Mark as drawn/cancelled
+            await self.db.matches.update_one(
+                {"id": match["id"]},
+                {"$set": {"status": "abandoned", "winner_id": "draw"}}
+            )
+            
+            logger.info(f"Auto-refunded abandoned match {match['id']} - Each player refunded ${refund_each}")
+            refunded_count += 1
+        
+        return refunded_count
 
     async def join_match(self, match_id: str, user_id: str, username: str) -> MatchResponse:
         """Join an open match - extracted from server.py lines 1586-1632"""
         match = await self.db.matches.find_one({"id": match_id}, {"_id": 0})
         if not match:
             raise HTTPException(status_code=404, detail="Match not found")
-        if match["status"] != "open":
-            raise HTTPException(status_code=400, detail="Match not open")
+        
+        # Check match status with specific error messages
+        if match["status"] == "cancelled":
+            raise HTTPException(status_code=400, detail="This match was cancelled and funds were refunded")
+        elif match["status"] == "abandoned":
+            raise HTTPException(status_code=400, detail="This match was abandoned and funds were refunded")
+        elif match["status"] == "completed":
+            raise HTTPException(status_code=400, detail="This match is already completed")
+        elif match["status"] != "open":
+            raise HTTPException(status_code=400, detail=f"Match is {match['status']} and cannot be joined")
+        
         if match["creator_id"] == user_id:
             raise HTTPException(status_code=400, detail="Cannot join your own match")
 
@@ -168,37 +264,57 @@ class MatchService:
         if user.get("wallet_balance", 0) < match["bet_amount"]:
             raise HTTPException(status_code=400, detail="Insufficient balance")
 
-        # Deduct bet amount - use the correct query field
+        # Deduct bet amount - use the correct query field and ATOMIC check
         update_query = {"id": user_id}
         if "_id" in user and "id" not in user:
             update_query = {"_id": user["_id"]}
 
-        await self.db.users.update_one(
-            update_query,
+        # Attempt atomic deduction
+        deduction_result = await self.db.users.update_one(
+            {**update_query, "wallet_balance": {"$gte": match["bet_amount"]}},
             {"$inc": {"wallet_balance": -match["bet_amount"]}}
         )
+        
+        if deduction_result.modified_count == 0:
+            raise HTTPException(status_code=400, detail="Insufficient balance or account update error")
 
-        # Update match
-        await self.db.matches.update_one(
-            {"id": match_id},
+        # Update match ATOMICALLY to prevent race condition
+        match_result = await self.db.matches.update_one(
+            {"id": match_id, "status": "open"},
             {"$set": {
                 "opponent_id": user_id,
                 "opponent_username": username,
-                "status": "in_progress"
+                "status": "in_progress",
+                "joined_at": datetime.now(timezone.utc).isoformat()
             }}
         )
+
+        if match_result.modified_count == 0:
+            # REFUND if match was joined by someone else in the millisecond between check and update
+            await self.db.users.update_one(
+                update_query,
+                {"$inc": {"wallet_balance": match["bet_amount"]}}
+            )
+            raise HTTPException(status_code=400, detail="Match no longer available or already joined")
 
         # Start AI Spectator if stream URL exists
         if match.get("stream_url"):
             stream_service = get_stream_service(self.db)
             await stream_service.start_monitoring(match_id)
 
-        # Send WebSocket notification to creator
-        await manager.notify_user(match["creator_id"], "match_joined", {
+        # Send WebSocket notification to creator and all in match room
+        notification_data = {
             "match_id": match_id,
             "opponent_username": username,
-            "game_name": match["game_name"]
-        })
+            "game_name": match["game_name"],
+            "status": "in_progress"
+        }
+        
+        await manager.notify_user(match["creator_id"], "match_joined", notification_data)
+        await manager.notify_match(match_id, "match_update", notification_data)
+
+        # Broadcast to lobby
+        await manager.broadcast_to_lobby("lobby_update", {"match_id": match_id, "action": "joined"})
 
         logger.info(f"User {username} joined match {match_id}")
 
@@ -212,7 +328,13 @@ class MatchService:
         match = await self.db.matches.find_one({"id": match_id}, {"_id": 0})
         if not match:
             raise HTTPException(status_code=404, detail="Match not found")
-        if match["status"] != "in_progress":
+        
+        # Check match status
+        if match["status"] == "cancelled":
+            raise HTTPException(status_code=400, detail="Match was cancelled")
+        elif match["status"] == "abandoned":
+            raise HTTPException(status_code=400, detail="Match was abandoned")
+        elif match["status"] != "in_progress":
             raise HTTPException(status_code=400, detail="Match not in progress")
 
         is_creator = user_id == match["creator_id"]
@@ -227,6 +349,13 @@ class MatchService:
 
         if both_ended:
             await manager.notify_match(match_id, "show_result_popup", {"match_id": match_id})
+        else:
+            # Notify the other player that this player has ended
+            await manager.notify_match(match_id, "match_ended_signal", {
+                "match_id": match_id,
+                "user_id": user_id,
+                "is_creator": is_creator
+            })
 
         return {
             "message": "Match ended signaled",
@@ -339,8 +468,16 @@ class MatchService:
         match = await self.db.matches.find_one({"id": match_id}, {"_id": 0})
         if not match:
             raise HTTPException(status_code=404, detail="Match not found")
-        if match["status"] != "in_progress":
-            raise HTTPException(status_code=400, detail="Match not in progress")
+        
+        # Check match status
+        if match["status"] == "cancelled":
+            raise HTTPException(status_code=400, detail="Match was cancelled - cannot submit results")
+        elif match["status"] == "abandoned":
+            raise HTTPException(status_code=400, detail="Match was abandoned - refunds have been issued")
+        elif match["status"] == "completed":
+            raise HTTPException(status_code=400, detail="Match is already completed")
+        elif match["status"] != "in_progress":
+            raise HTTPException(status_code=400, detail=f"Cannot submit results for {match['status']} match")
 
         # Verify user is a participant
         is_creator = user_id == match["creator_id"]
@@ -378,6 +515,14 @@ class MatchService:
             update_data["first_reported_winner"] = reported_winner_id
 
         await self.db.matches.update_one({"id": match_id}, {"$set": update_data})
+
+        # Notify match room about result submission
+        await manager.notify_match(match_id, "result_submitted", {
+            "match_id": match_id,
+            "user_id": user_id,
+            "reported_winner": reported_winner_id,
+            "is_first": is_first_submission
+        })
 
         # Reload match
         match = await self.db.matches.find_one({"id": match_id}, {"_id": 0})

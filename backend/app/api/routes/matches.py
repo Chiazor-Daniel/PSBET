@@ -93,9 +93,23 @@ async def cancel_match(
     current_user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
-    """Cancel a match - extracted from server.py lines 1559-1563"""
+    """Cancel a match and refund your stake"""
     match_service = MatchService(db)
     return await match_service.cancel_match(match_id, current_user["id"])
+
+
+@router.post("/maintenance/auto-cancel-expired")
+async def auto_cancel_expired_matches(
+    db: AsyncIOMotorDatabase = Depends(get_database)
+):
+    """Admin endpoint: Auto-cancel matches open for 24+ hours and refund stakes"""
+    match_service = MatchService(db)
+    count = await match_service.auto_cancel_expired_matches()
+    return {
+        "status": "success",
+        "auto_cancelled": count,
+        "message": f"Auto-cancelled {count} matches and refunded stakes"
+    }
 
 
 @router.post("/{match_id}/end")

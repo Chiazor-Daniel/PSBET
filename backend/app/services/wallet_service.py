@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.core.constants import DEPOSIT_PACKAGES
 from app.core.utils import transform_document, transform_documents
 from app.integrations.stripe_integration import StripeIntegration, CheckoutSessionRequest
-from app.services.crypto_service import CryptoService
+from app.services.crypto_service import CryptoService, SUPPORTED_CRYPTOS as CRYPTO_CURRENCIES
 from app.models.payment import (
     DepositRequest,
     CustomDepositRequest,
@@ -292,4 +292,92 @@ class WalletService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         return {"balance": user.get("wallet_balance", 0.0)}
+
+    async def get_supported_currencies(self) -> Dict:
+        """Get list of supported cryptocurrencies"""
+        return {
+            "currencies": [
+                {
+                    "id": key,
+                    "name": val["name"],
+                    "symbol": val["symbol"],
+                    "network": val["network"],
+                    "min_deposit": val["min_deposit"]
+                }
+                for key, val in CRYPTO_CURRENCIES.items()
+            ],
+            "is_mock_mode": settings.CRYPTO_MOCK_MODE
+        }
+
+    async def get_crypto_deposits(self, user_id: str) -> list:
+        """Get user's crypto deposit history"""
+        deposits = await self.db.crypto_deposits.find(
+            {"user_id": user_id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(50)
+        return transform_documents(deposits)
+
+    async def create_crypto_withdrawal(
+        self,
+        withdraw_request: CryptoWithdrawRequest,
+        user_id: str,
+        username: str
+    ) -> Dict:
+        """Request a crypto withdrawal to user's wallet address"""
+        if withdraw_request.currency not in CRYPTO_CURRENCIES:
+            raise HTTPException(status_code=400, detail="Unsupported cryptocurrency")
+        
+        # Get user balance
+        user = await self.db.users.find_one({"id": user_id}, {"wallet_balance": 1})
+        if not user or user["wallet_balance"] < withdraw_request.amount:
+            raise HTTPException(status_code=400, detail="Insufficient balance")
+        
+        crypto_info = CRYPTO_CURRENCIES[withdraw_request.currency]
+        
+        if withdraw_request.amount < crypto_info["min_deposit"]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Minimum withdrawal is ${crypto_info['min_deposit']}"
+            )
+        
+        # Validate wallet address format
+        if withdraw_request.currency == "usdt_trc20" and not withdraw_request.wallet_address.startswith("T"):
+            raise HTTPException(status_code=400, detail="Invalid TRC20 address (must start with T)")
+        if withdraw_request.currency == "usdc_bep20" and not withdraw_request.wallet_address.startswith("0x"):
+            raise HTTPException(status_code=400, detail="Invalid BEP20 address (must start with 0x)")
+        
+        withdrawal_id = str(uuid.uuid4())
+        
+        # Deduct from user balance immediately
+        await self.db.users.update_one(
+            {"id": user_id},
+            {"$inc": {"wallet_balance": -withdraw_request.amount}}
+        )
+        
+        # Create withdrawal record
+        withdrawal_doc = {
+            "id": withdrawal_id,
+            "user_id": user_id,
+            "username": username,
+            "amount": withdraw_request.amount,
+            "currency": withdraw_request.currency,
+            "currency_name": crypto_info["name"],
+            "network": crypto_info["network"],
+            "wallet_address": withdraw_request.wallet_address,
+            "status": "processing",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await self.db.crypto_withdrawals.insert_one(withdrawal_doc)
+        logger.info(f"Crypto withdrawal created: {withdrawal_id} for user {user_id}, amount: ${withdraw_request.amount}")
+        
+        return withdrawal_doc
+
+    async def get_crypto_withdrawals(self, user_id: str) -> list:
+        """Get user's withdrawal history"""
+        withdrawals = await self.db.crypto_withdrawals.find(
+            {"user_id": user_id},
+            {"_id": 0}
+        ).sort("created_at", -1).to_list(50)
+        return transform_documents(withdrawals)
 

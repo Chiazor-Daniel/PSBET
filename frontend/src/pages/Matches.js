@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getMatches, getGames } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { 
-  Plus, 
-  Swords, 
+import {
+  Plus,
+  Swords,
   Filter,
   Gamepad2,
   Clock,
@@ -54,8 +54,8 @@ const Matches = () => {
   }, [statusFilter, gameFilter]);
 
   // Filter games by platform for dropdown
-  const filteredGames = platformFilter === 'all' 
-    ? games 
+  const filteredGames = platformFilter === 'all'
+    ? games
     : games.filter(g => g.platform?.toLowerCase() === platformFilter.toLowerCase());
 
   // Get game platform for display
@@ -145,7 +145,7 @@ const Matches = () => {
                 Mobile
               </Button>
             </div>
-            
+
             {/* Status and Game Filters */}
             <div className="flex flex-col sm:flex-row gap-4">
               <div className="flex items-center gap-2 flex-1">
